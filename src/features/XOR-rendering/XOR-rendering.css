@@ -1,0 +1,29 @@
+.xor-rendering-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: var(--xor-rendering-z-index, 4);
+}
+
+[data-xor-rendering-active="true"] [data-xor-text="true"] {
+  opacity: 0;
+}
+
+.selection-box[data-xor-selection-ui="true"] [data-xor-text="true"] {
+  opacity: 0;
+}
+
+.selection-box[data-xor-selection-ui="true"] {
+  --xor-selection-border-color: white;
+
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.selection-box[data-xor-selection-ui="true"] .resize-handle {
+  background: transparent !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+}

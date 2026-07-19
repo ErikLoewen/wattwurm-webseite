@@ -1,0 +1,94 @@
+[data-frog-scene] {
+  position: relative;
+  overflow: hidden;
+}
+
+.frog-scroll-clip {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.frog-scroll-clip--real {
+  top: 0;
+}
+
+.frog-scroll-clip--sketch {
+  top: 100vh;
+}
+
+[data-frog-actor] {
+  --frog-x: 0px;
+  --frog-y: 0px;
+  --frog-route-scale: 1;
+  --frog-rotation: 0deg;
+  --frog-squash-x: 1;
+  --frog-squash-y: 1;
+
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--frog-actor-size);
+  height: var(--frog-actor-size);
+  z-index: var(--frog-z-index);
+  pointer-events: none;
+  user-select: none;
+  touch-action: none;
+  transform-origin: bottom center;
+  transform: translate3d(
+      calc(var(--frog-x) - 50%),
+      calc(var(--frog-y) - var(--frog-clip-offset-y, 0px) - 100%),
+      0
+    )
+    rotate(var(--frog-rotation))
+    scale(var(--frog-route-scale))
+    scale(var(--frog-squash-x), var(--frog-squash-y));
+}
+
+.frog-scroll__viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  transform-origin: bottom center;
+}
+
+.frog-scroll__layer {
+  --frog-layer-x-percent: 0%;
+  --frog-layer-y-percent: 0%;
+  --frog-layer-scale: 1;
+  --frog-layer-rotate: 0deg;
+  --frog-layer-flip-x: 1;
+  --frog-layer-flip-y: 1;
+
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  transform-origin: bottom center;
+  transform: translate(
+      var(--frog-layer-x-percent),
+      var(--frog-layer-y-percent)
+    )
+    rotate(var(--frog-layer-rotate))
+    scale(
+      calc(var(--frog-layer-scale) * var(--frog-layer-flip-x)),
+      calc(var(--frog-layer-scale) * var(--frog-layer-flip-y))
+    );
+}
+
+.frog-scroll__layer--real {
+  z-index: 1;
+  opacity: 1;
+}
+
+.frog-scroll__layer--sketch {
+  z-index: 2;
+  opacity: 1;
+}

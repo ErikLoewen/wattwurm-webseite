@@ -1,0 +1,48 @@
+# Abhängigkeiten
+node_modules/
+
+# Build-Ausgaben
+dist/
+build/
+out/
+
+# Umgebungsvariablen und lokale Konfiguration
+.env
+.env.*
+!.env.example
+*.local
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+bun-debug.log*
+logs/
+
+# Test- und Coverage-Ausgaben
+coverage/
+.nyc_output/
+*.lcov
+
+# Cache
+.cache/
+.vite/
+.turbo/
+.eslintcache
+*.tsbuildinfo
+
+# Editor-Konfiguration
+.idea/
+*.swp
+*.swo
+
+# Betriebssystemdateien
+.DS_Store
+Thumbs.db
+
+# Lokale Sicherungen und nicht verwendete Rohbilder
+backups/
+assets/images (OLD)/
+*.tgz

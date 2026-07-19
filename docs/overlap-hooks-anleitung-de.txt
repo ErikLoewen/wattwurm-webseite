@@ -1,0 +1,1061 @@
+overlap-hooks Anleitung
+=======================
+
+Zweck
+-----
+
+overlap-hooks ist die zentrale Stelle für Verhalten, das startet, solange zwei Spatial-Elemente überlappen.
+
+Die Aufteilung im Projekt ist so:
+
+Spatial Core:
+  Verwaltet Spatial-Items, Viewport-Rechtecke, scheduleUpdate(), Overlap-Berechnung und generische relation-enter, relation-update und relation-leave Events.
+
+overlap-hooks:
+  Findet data-overlap-* Markierungen, registriert eigene Spatial-Items, verwaltet aktive Source-Target-Paare, löst Hook-IDs über eine explizite Registry auf und ruft onEnter, onUpdate und onLeave auf.
+
+Editable Elements:
+  Verwaltet .editable-element, Auswahl, Drag, Resize, SelectionBox und editierbare Spatial-Items. Hitboxen von overlap-hooks sind keine Editable Elements.
+
+Konsumierende Animation- oder Feature-Logik:
+  Registriert Hooks und entscheidet selbst, was visuell passiert. Animationen, CSS-Zustände, Bildsequenzen und Übergänge gehören nicht in overlap-hooks.
+
+
+Bestehende Initialisierung im Projekt
+-------------------------------------
+
+overlap-hooks ist bereits in src/main.js initialisiert.
+
+Aktuelle Verdrahtung in src/main.js:
+
+  import { initSpatial } from "./core/spatial/index.js";
+  import { initEditableElementsFeature } from "./features/editable-elements/index.js";
+  import { initXorRendering } from "./features/XOR-rendering/index.js";
+  import { initFontControls } from "./features/font-controls/index.js";
+  import { initDebugOverlay } from "./features/debug-overlay/index.js";
+  import { initOverlapHooks } from "./features/overlap-hooks/index.js";
+
+  const root = document.querySelector("[data-editable-root]");
+  const spatial = initSpatial();
+
+  const editableElementsFeature = initEditableElementsFeature({
+    spatial
+  });
+
+  const xorRendering = initXorRendering({
+    root,
+    editableElements: editableElementsFeature.getEditableElements(),
+    selectionBox: editableElementsFeature.selectionBox,
+    selectionElement: editableElementsFeature.selectionElement,
+    spatial
+  });
+
+  const fontControls = initFontControls({
+    selectionElement: editableElementsFeature.selectionElement,
+    selectionBox: editableElementsFeature.selectionBox,
+    xorRendering,
+    spatial
+  });
+
+  const overlapHooks = initOverlapHooks({
+    spatial,
+    root,
+    window,
+    document
+  });
+
+  const debugOverlay = initDebugOverlay({
+    spatial,
+    overlapHooks
+  });
+
+  export {
+    spatial,
+    editableElementsFeature,
+    xorRendering,
+    fontControls,
+    debugOverlay,
+    overlapHooks
+  };
+
+Die Instanz heißt also:
+
+  overlapHooks
+
+Du musst initOverlapHooks() normalerweise nicht selbst aufrufen. Für neue Feature-Logik soll die vorhandene Instanz verwendet oder vom zentralen Einstieg aus weitergereicht werden.
+
+main.js soll dabei dünn bleiben. Dort sollen keine projektspezifischen Animation-Hooks registriert werden.
+
+
+Minimales DOM-Setup
+-------------------
+
+overlap-hooks liest nur data-overlap-* Attribute. Klassen und normale HTML-IDs lösen keine Callbacks aus.
+
+Beispiel mit explizitem Hook:
+
+  <p data-overlap-source="hero-text">
+    Text, der in eine Zielzone bewegt werden kann.
+  </p>
+
+  <div data-overlap-target="hero-image-hitbox"
+       data-overlap-hook="hero-character">
+  </div>
+
+Passender Hook in JavaScript:
+
+  overlapHooks.registerHook({
+    id: "hero-character",
+    onEnter(payload) {
+      // ...
+    }
+  });
+
+Beispiel mit Standard-Hook:
+
+  <p data-overlap-source="caption-text">
+    Text, der eine Caption-Zone berührt.
+  </p>
+
+  <div data-overlap-target="caption-hitbox">
+  </div>
+
+Wenn data-overlap-hook fehlt, wird data-overlap-target als Hook-ID benutzt.
+
+Passender Hook:
+
+  overlapHooks.registerHook({
+    id: "caption-hitbox",
+    onEnter(payload) {
+      // ...
+    }
+  });
+
+Die Attribute:
+
+data-overlap-source:
+  Markiert das gerichtete Source-Element. Das ist das Element, das in ein Target hineinläuft oder ein Target überlappt.
+
+data-overlap-target:
+  Markiert das Target. Das Target empfängt den Hook.
+
+data-overlap-hook:
+  Optional. Gibt an, welcher registrierte Hook für dieses Target verwendet wird.
+
+ID-Regeln:
+
+  gültig: hero-text, hero-character, a1-b2-c3
+  ungültig: hero, Hero, hero_text, hero text, hero-, -hero, hero--text
+
+IDs sind lowercase kebab-case, beginnen mit einem kleinen Buchstaben, enthalten nur kleine Buchstaben, Zahlen und Bindestriche, haben mindestens einen Bindestrich und sind maximal 64 Zeichen lang.
+
+Doppelte Source-IDs im DOM sind ungültig. Alle DOM-Sources mit dieser ID werden übersprungen.
+
+Doppelte Target-IDs im DOM sind ungültig. Alle DOM-Targets mit dieser ID werden übersprungen.
+
+Mehrere Targets dürfen denselben data-overlap-hook verwenden.
+
+
+Gesperrte Editable Elements
+---------------------------
+
+Ein Editable Element kann für Editor-Interaktion gesperrt werden:
+
+  <p class="editable-element"
+     data-editable-interaction="locked"
+     data-overlap-source="hero-text">
+    Dieser Text bleibt sichtbar und spatial aktiv.
+  </p>
+
+Ohne data-editable-interaction ist ein Editable Element normal editierbar.
+
+Das ist also editierbar:
+
+  <p class="editable-element">
+    Normal editierbar.
+  </p>
+
+Auch das ist editierbar:
+
+  <p class="editable-element" data-editable-interaction="editable">
+    Explizit editierbar.
+  </p>
+
+Unterstützte Werte:
+
+  editable
+  locked
+
+Andere gesetzte Werte gelten als gesperrt. Entferne das Attribut oder setze
+data-editable-interaction="editable", um wieder normal zu editieren.
+
+Gesperrt bedeutet:
+
+  Das Element kann nicht ausgewählt werden.
+  Es bekommt keine is-selected Klasse.
+  Es bekommt keine SelectionBox.
+  Es bekommt keine Resize Handles.
+  Es kann nicht gezogen werden.
+  Es kann nicht resized werden.
+  Font Controls öffnen sich nicht dafür.
+  Ein aktiver Drag oder Resize wird beendet, wenn das Element zur Laufzeit gesperrt wird.
+
+Gesperrt bedeutet nicht:
+
+  Das Element wird nicht versteckt.
+  Das Element wird nicht aus Spatial Core entfernt.
+  Seine Spatial-Rollen werden nicht geändert.
+  data-overlap-source bleibt aktiv.
+  data-overlap-target bleibt aktiv.
+  data-xor-text bleibt aktiv.
+  Normale Dokument-Geometrie bleibt erhalten.
+
+Overlap-Verhalten:
+
+Ein gesperrtes Editable Element kann weiterhin onEnter, geometry-gated onUpdate
+und onLeave auslösen, wenn es als data-overlap-source oder data-overlap-target
+markiert ist.
+
+Beispiel:
+
+  <p class="editable-element"
+     data-editable-interaction="locked"
+     data-overlap-source="hero-text">
+    Dieser Text kann nicht editiert werden, triggert aber Overlap.
+  </p>
+
+  <div data-overlap-target="hero-hitbox"
+       data-overlap-hook="hero-character">
+  </div>
+
+Zur Laufzeit sperren:
+
+  element.dataset.editableInteraction = "locked";
+
+Zur Laufzeit entsperren:
+
+  delete element.dataset.editableInteraction;
+
+oder:
+
+  element.dataset.editableInteraction = "editable";
+
+Beim Sperren eines bereits ausgewählten Elements wird die Auswahl entfernt.
+SelectionBox, Resize Handles und Font Controls werden geschlossen.
+Beim Entsperren wird das Element nicht automatisch ausgewählt. Der nächste
+normale Klick kann es wieder auswählen.
+
+
+Hook-Registrierung
+------------------
+
+Ein Hook wird über JavaScript registriert:
+
+  const unregisterHeroHook = overlapHooks.registerHook({
+    id: "hero-character",
+
+    onEnter(payload) {
+      payload.targetElement.dataset.state = "overlap";
+    },
+
+    onUpdate(payload) {
+      payload.targetElement.style.setProperty(
+        "--overlap-ratio",
+        String(payload.overlapRatio)
+      );
+    },
+
+    onLeave(payload) {
+      payload.targetElement.dataset.state = "idle";
+    }
+  });
+
+Mindestens einer der Callbacks onEnter, onUpdate oder onLeave muss gesetzt sein.
+
+Jeder angegebene Callback muss eine Funktion sein.
+
+Eine Hook-ID darf nur einmal registriert werden. Eine doppelte Registrierung wirft einen Fehler und erzeugt eine Diagnose.
+
+registerHook() gibt eine unregister-Funktion zurück:
+
+  unregisterHeroHook();
+
+Du kannst alternativ auch direkt nach ID abmelden:
+
+  overlapHooks.unregisterHook("hero-character");
+
+
+Wann die Callbacks feuern
+-------------------------
+
+onEnter:
+  Feuert genau einmal, wenn ein behandeltes Source-Target-Paar von "nicht überlappend" zu "überlappend" wechselt.
+
+onUpdate:
+  Feuert nur, wenn das Paar bereits aktiv ist, weiter überlappt und sich relevante Geometrie geändert hat.
+
+  Relevante Geometrie ist:
+    sourceRect
+    targetRect
+    overlapRect
+
+  onUpdate feuert nicht bei jedem Spatial-Flush.
+  onUpdate feuert nicht, wenn die Geometrie gleich geblieben ist.
+  onUpdate ist optional.
+
+onLeave:
+  Feuert genau einmal, wenn ein behandeltes Paar nicht mehr überlappt oder während der aktiven Relation entfernt wird.
+
+Unbekannte Hooks:
+  Wenn ein Target auf eine Hook-ID zeigt, die nicht registriert ist, wird kein Callback aufgerufen.
+  Es gibt dann eine unknown-hook-id Diagnose.
+  Eine spätere Hook-Registrierung spielt onEnter nicht nach.
+  Wenn das Paar später wirklich verlässt und erneut eintritt, kann onEnter normal feuern.
+
+
+Callback-Payload
+----------------
+
+Alle Callbacks erhalten genau ein Objekt:
+
+  {
+    phase,
+    hookId,
+    sourceId,
+    targetId,
+    sourceItemId,
+    targetItemId,
+    sourceElement,
+    targetElement,
+    sourceRect,
+    targetRect,
+    overlapRect,
+    overlapRatio,
+    reason
+  }
+
+Felder:
+
+phase:
+  "enter", "update" oder "leave".
+
+hookId:
+  Die Hook-ID, über die der Callback aufgerufen wurde.
+
+sourceId:
+  Der Wert aus data-overlap-source.
+
+targetId:
+  Der Wert aus data-overlap-target oder aus registerTarget({ id }).
+
+sourceItemId:
+  Die Spatial-ID der Source, zum Beispiel "overlap-source:hero-text".
+
+targetItemId:
+  Die Spatial-ID des Targets, zum Beispiel "overlap-target:hero-hitbox".
+
+sourceElement:
+  Das DOM-Element der Source.
+
+targetElement:
+  Das DOM-Element des Targets.
+
+sourceRect:
+  Geklontes Viewport-Rechteck der Source.
+
+targetRect:
+  Geklontes Viewport-Rechteck des Targets.
+
+overlapRect:
+  Geklontes Viewport-Rechteck der Schnittfläche.
+
+overlapRatio:
+  Schnittfläche geteilt durch Target-Fläche.
+
+  Beispiel:
+    overlapRatio = 0.25 bedeutet:
+    25 Prozent des Targets sind von der Source überlappt.
+
+reason:
+  Warum der Callback ausgelöst wurde.
+
+  Häufige Werte:
+    initial
+    geometry
+    no-overlap
+    source-removed
+    target-removed
+    target-unregistered
+    hook-unregistered
+    destroy
+
+  Weitere Cleanup-Pfade können source-unregistered verwenden.
+
+Die Rechtecke sind Kopien. Änderungen an payload.sourceRect, payload.targetRect oder payload.overlapRect ändern keinen Spatial-Core-Zustand.
+
+
+Typisches Bildzustand-Beispiel
+------------------------------
+
+Ziel:
+
+Ein Charakterbild hat drei Zustände:
+
+  idle
+  overlap
+  return
+
+overlap-hooks erkennt nur die Überlappung. Die Animation bleibt in der Bild- oder Character-Feature-Logik.
+
+DOM-Beispiel:
+
+  <p data-overlap-source="hero-text">
+    Dieser Text aktiviert den Charakter.
+  </p>
+
+  <img class="hero-character"
+       data-character="hero"
+       data-state="idle"
+       src="./assets/hero.png"
+       alt="">
+
+  <div data-overlap-target="hero-character-zone"
+       data-overlap-hook="hero-character">
+  </div>
+
+CSS-Beispiel im Feature, das den Charakter besitzt:
+
+  .hero-character {
+    transition: transform 220ms ease, filter 220ms ease;
+    transform: translateY(0) scale(1);
+    filter: saturate(1);
+  }
+
+  .hero-character[data-state="overlap"] {
+    transform: translateY(-8px) scale(1.04);
+    filter: saturate(1.25);
+  }
+
+  .hero-character[data-state="return"] {
+    transform: translateY(0) scale(1);
+    filter: saturate(1);
+  }
+
+JavaScript-Beispiel:
+
+  const character = document.querySelector('[data-character="hero"]');
+
+  const unregisterHeroHook = overlapHooks.registerHook({
+    id: "hero-character",
+
+    onEnter(payload) {
+      character.dataset.state = "overlap";
+      character.style.setProperty(
+        "--overlap-ratio",
+        String(payload.overlapRatio)
+      );
+    },
+
+    onUpdate(payload) {
+      character.style.setProperty(
+        "--overlap-ratio",
+        String(payload.overlapRatio)
+      );
+    },
+
+    onLeave() {
+      character.dataset.state = "return";
+
+      window.setTimeout(() => {
+        if (character.dataset.state === "return") {
+          character.dataset.state = "idle";
+        }
+      }, 220);
+    }
+  });
+
+Wichtig:
+
+overlap-hooks startet keine Animation.
+overlap-hooks kennt keine Bildsequenzen.
+overlap-hooks setzt keine projektbezogenen Klassen.
+
+Das Feature, dem das Bild gehört, entscheidet selbst, ob es data-state, CSS-Klassen, CSS-Variablen, requestAnimationFrame oder andere eigene Logik nutzt.
+
+
+Feature-created Hitbox mit registerTarget()
+-------------------------------------------
+
+registerTarget() ist für Targets gedacht, die ein Feature selbst als DOM-Element erzeugt oder auswählt.
+
+API:
+
+  const targetHandle = overlapHooks.registerTarget({
+    id,
+    hookId,
+    element,
+    meta
+  });
+
+Argumente:
+
+id:
+  Pflicht. Target-ID. Muss dieselben ID-Regeln erfüllen wie data-overlap-target.
+
+hookId:
+  Optional. Wenn hookId fehlt, wird id als Hook-ID benutzt.
+
+element:
+  Pflicht. Ein DOM-Element mit getBoundingClientRect().
+
+meta:
+  Optional. Kleine Feature-Metadaten für Spatial-Debugdaten.
+
+Rückgabe:
+
+  {
+    id,
+    itemId,
+    update,
+    unregister
+  }
+
+id:
+  Die Target-ID.
+
+itemId:
+  Die Spatial-ID, zum Beispiel "overlap-target:image-hitbox".
+
+update():
+  Plant ein Spatial-Update nur für dieses Target.
+
+unregister():
+  Meldet dieses Target ab. Kann mehrfach aufgerufen werden.
+
+Beispiel mit erzeugter Hitbox:
+
+  const hitbox = document.createElement("div");
+  hitbox.classList.add("image-feature-hitbox");
+  imageWrapper.append(hitbox);
+
+  const hitboxTarget = overlapHooks.registerTarget({
+    id: "image-hitbox",
+    hookId: "hero-character",
+    element: hitbox,
+    meta: {
+      owner: "image-feature"
+    }
+  });
+
+  hitboxTarget.update();
+
+  function destroyImageFeature() {
+    hitboxTarget.unregister();
+    hitbox.remove();
+  }
+
+Beispiel mit vorhandener DOM-Hitbox:
+
+  const hitbox = document.querySelector('[data-image-hitbox="hero"]');
+
+  const hitboxTarget = overlapHooks.registerTarget({
+    id: "image-hitbox",
+    element: hitbox
+  });
+
+registerTarget() unterstützt aktuell nur DOM-backed Targets.
+
+Nicht unterstützt:
+
+  virtuelle Targets nur mit getRect()
+  editierbare Hitboxen
+  Target-Registrierung ohne DOM-Element
+
+Sicherheit:
+
+  registerTarget()-Hitboxen sind keine Editable Elements.
+  overlap-hooks setzt keine .editable-element Klasse.
+  overlap-hooks setzt kein data-xor-text.
+  overlap-hooks fügt die Klasse overlap-hooks-runtime-hitbox hinzu.
+  Diese Klasse setzt pointer-events: none.
+  Das gelieferte DOM-Element wird bei unregister() nicht gelöscht.
+
+Wenn du eine DOM-Hitbox selbst mit data-overlap-target in HTML anlegst, bekommt sie nicht automatisch die registerTarget()-Runtime-Klasse. Sorge dann selbst dafür, dass sie keine Eingaben blockiert, wenn sie über anderen Inhalten liegt.
+
+
+scheduleUpdate()
+----------------
+
+scheduleUpdate() sagt overlap-hooks:
+
+  "Bitte lies die Geometrie der betroffenen overlap-hooks Spatial-Items beim nächsten Spatial-Update neu."
+
+API:
+
+  overlapHooks.scheduleUpdate({
+    itemIds,
+    sourceIds,
+    targetIds,
+    reason
+  });
+
+Optionen:
+
+itemIds:
+  Spatial-Item-IDs, zum Beispiel "overlap-source:hero-text".
+
+sourceIds:
+  data-overlap-source IDs, zum Beispiel "hero-text".
+
+targetIds:
+  data-overlap-target IDs oder registerTarget IDs, zum Beispiel "image-hitbox".
+
+reason:
+  Optionaler Text für Spatial-Metriken und Debugging.
+
+Ohne IDs werden alle overlap-hooks Items geplant:
+
+  overlapHooks.scheduleUpdate({
+    reason: "image-feature"
+  });
+
+Für ein bestimmtes Source-Element:
+
+  overlapHooks.scheduleUpdate({
+    sourceIds: ["hero-text"],
+    reason: "image-feature"
+  });
+
+Für ein bestimmtes Target:
+
+  overlapHooks.scheduleUpdate({
+    targetIds: ["image-hitbox"],
+    reason: "image-feature"
+  });
+
+Für ein Target-Handle:
+
+  hitboxTarget.update();
+
+Wann scheduleUpdate() nötig ist:
+
+  Source wurde bewegt.
+  Target wurde bewegt.
+  Source wurde resized.
+  Target wurde resized.
+  Eine Bildsequenz verändert die sichtbare oder messbare Geometrie.
+  Eine Feature-created Hitbox verändert Position oder Größe.
+  Du änderst transform, width, height oder andere Werte, die getBoundingClientRect() beeinflussen.
+
+Wann scheduleUpdate() normalerweise nicht nötig ist:
+
+  Nur Farbe, opacity, filter oder data-state ändert sich.
+  Scroll oder Window-Resize passiert. Das plant overlap-hooks selbst.
+  Ein DOM-Element mit data-overlap-* wird hinzugefügt oder entfernt. overlap-hooks beobachtet childList und die Attribute data-overlap-source, data-overlap-target und data-overlap-hook.
+  Ein Editable Element bewegt dasselbe DOM-Element und die Editable-Feature-Logik aktualisiert bereits Spatial. overlap-hooks spiegelt passende same-element Spatial-Updates.
+
+Wichtig:
+
+Normaler Runtime-Code soll spatial.flush() nicht aufrufen.
+
+flush() ist für Tests und interne Kontrolle nützlich, aber nicht für normale Feature-Animationen.
+
+
+refresh()
+---------
+
+overlapHooks.refresh() liest die DOM-Markierungen sofort neu.
+
+Rückgabe:
+
+  {
+    sources,
+    targets,
+    changedItemIds
+  }
+
+Im normalen Betrieb reicht der MutationObserver meistens aus.
+
+refresh() ist praktisch, wenn ein Feature bewusst DOM mit data-overlap-* erzeugt oder entfernt und sofort synchronisieren möchte.
+
+
+Diagnosen mit getDiagnostics()
+------------------------------
+
+overlapHooks.getDiagnostics() gibt ein geklontes Array zurück.
+
+Beispiel für die Entwicklung:
+
+  const diagnostics = overlapHooks.getDiagnostics();
+  console.table(diagnostics);
+
+Mögliche Diagnose-Typen:
+
+invalid-id:
+
+  {
+    type: "invalid-id",
+    field: "sourceId" oder "targetId" oder "hookId",
+    value: "Hero",
+    reason: "invalid-syntax"
+  }
+
+Andere reason-Werte:
+
+  missing
+  empty
+  invalid-syntax
+  too-long
+
+duplicate-source-id:
+
+  {
+    type: "duplicate-source-id",
+    id: "hero-text",
+    count: 2
+  }
+
+duplicate-target-id:
+
+  {
+    type: "duplicate-target-id",
+    id: "hero-hitbox",
+    count: 2
+  }
+
+unknown-hook-id:
+
+  {
+    type: "unknown-hook-id",
+    hookId: "hero-character",
+    sourceId: "hero-text",
+    targetId: "hero-hitbox"
+  }
+
+Diese Diagnose wird pro Hook-ID nur einmal gespeichert.
+
+duplicate-hook-registration:
+
+  {
+    type: "duplicate-hook-registration",
+    hookId: "hero-character"
+  }
+
+callback-error:
+
+  {
+    type: "callback-error",
+    hookId: "hero-character",
+    phase: "enter",
+    sourceId: "hero-text",
+    targetId: "hero-hitbox",
+    errorMessage: "Fehlertext"
+  }
+
+Callback-Fehler werden abgefangen. Ein Fehler in einem Callback soll andere Paare, spätere onLeave-Callbacks und Cleanup nicht blockieren.
+
+Beim destroy() der overlap-hooks Instanz werden Diagnosen geleert.
+
+
+Cleanup
+-------
+
+Hook abmelden:
+
+  const unregisterHeroHook = overlapHooks.registerHook({
+    id: "hero-character",
+    onEnter(payload) {
+      // ...
+    }
+  });
+
+  unregisterHeroHook();
+
+Oder:
+
+  overlapHooks.unregisterHook("hero-character");
+
+Wenn ein Hook abgemeldet wird, erhalten aktive behandelte Paare einmal onLeave mit:
+
+  reason: "hook-unregistered"
+
+Target abmelden:
+
+  const hitboxTarget = overlapHooks.registerTarget({
+    id: "image-hitbox",
+    element: hitbox
+  });
+
+  hitboxTarget.unregister();
+
+Oder:
+
+  overlapHooks.unregisterTarget("image-hitbox");
+
+Wenn ein aktives Target abgemeldet wird, erhält das behandelte Paar einmal onLeave mit:
+
+  reason: "target-unregistered"
+
+Feature-Cleanup-Muster:
+
+  function destroyImageFeature() {
+    unregisterHeroHook();
+    hitboxTarget.unregister();
+    hitbox.remove();
+  }
+
+App- oder overlap-hooks-Cleanup:
+
+  overlapHooks.destroy();
+
+destroy() ist idempotent. Nach destroy() feuern keine Callbacks mehr. registerHook() und registerTarget() werfen danach einen destroyed-Fehler.
+
+
+Troubleshooting
+---------------
+
+Problem: Hook feuert nie.
+
+Prüfe:
+
+  Ist overlapHooks in src/main.js vorhanden und exportiert?
+  Ist dein Code an die vorhandene overlapHooks Instanz angeschlossen?
+  Ist die Hook-ID korrekt registriert?
+  Wenn data-overlap-hook fehlt: Hast du den Target-ID als Hook-ID registriert?
+  Sind data-overlap-source und data-overlap-target gültig?
+  Gibt es doppelte Source- oder Target-IDs?
+  Überlappen sich die Elemente wirklich im Viewport?
+  Wurde nach einer Positions- oder Größenänderung scheduleUpdate() oder target.update() aufgerufen?
+  Was sagt overlapHooks.getDiagnostics()?
+
+Problem: onEnter feuert, aber onUpdate nicht.
+
+Das ist oft korrekt.
+
+onUpdate feuert nur, wenn sich sourceRect, targetRect oder overlapRect geändert hat.
+Ein normaler Spatial-Flush ohne Geometrieänderung reicht nicht.
+Der Hook muss onUpdate auch wirklich registrieren.
+Wenn eine Animation die Geometrie ändert, rufe scheduleUpdate() oder target.update() auf.
+
+Problem: onLeave scheint nicht zu feuern.
+
+Prüfe:
+
+  Gab es vorher ein behandeltes onEnter?
+  Bei unknown-hook Paaren gibt es keine Callbacks, also auch kein onLeave.
+  Wurde die Geometrie nach dem Wegbewegen aktualisiert?
+  Falls ein DOM-Target entfernt wurde: Wurde refresh() ausgeführt oder hat der Observer die Änderung verarbeitet?
+  Bei destroy() werden aktive behandelte Paare mit reason "destroy" beendet.
+
+Problem: unknown-hook-id Diagnose.
+
+Das Target verweist auf eine Hook-ID, die nicht registriert ist.
+
+Prüfe:
+
+  data-overlap-hook
+  data-overlap-target als Standard-Hook
+  registerHook({ id })
+
+Eine spätere Registrierung erzeugt kein nachträgliches onEnter für ein bereits aktives unbekanntes Paar. Das Paar muss erst verlassen und dann neu eintreten.
+
+Problem: duplicate-source-id oder duplicate-target-id.
+
+Eine Source-ID oder Target-ID kommt mehrfach im DOM vor.
+
+overlap-hooks überspringt alle DOM-Elemente mit dieser doppelten ID.
+
+Lösung:
+
+  Gib jeder Source eine eindeutige data-overlap-source ID.
+  Gib jedem Target eine eindeutige data-overlap-target ID.
+  Verwende denselben data-overlap-hook, wenn mehrere Targets dieselbe Logik nutzen sollen.
+
+Problem: Hitbox blockiert Eingaben.
+
+registerTarget()-Hitboxen bekommen pointer-events: none.
+
+Wenn eine selbst geschriebene DOM-Hitbox mit data-overlap-target Eingaben blockiert, setze in der Feature-CSS selbst:
+
+  pointer-events: none;
+
+Prüfe außerdem, ob eigene CSS-Regeln pointer-events wieder überschreiben.
+
+Problem: Geometrie wirkt stale.
+
+Rufe scheduleUpdate() auf, wenn dein Feature Position oder Größe verändert.
+
+Beispiele:
+
+  overlapHooks.scheduleUpdate({
+    sourceIds: ["hero-text"],
+    reason: "image-feature"
+  });
+
+  hitboxTarget.update();
+
+Beachte:
+
+  class- und style-Änderungen werden nicht vom MutationObserver beobachtet.
+  Der Observer beobachtet nur childList, subtree und data-overlap-source, data-overlap-target, data-overlap-hook.
+  Scroll und Resize werden automatisch geplant.
+
+Problem: Callback wirft einen Fehler.
+
+Der Fehler wird abgefangen und als callback-error Diagnose gespeichert.
+
+Ein fehlerhafter Callback soll:
+
+  andere Paare nicht blockieren
+  späteres onLeave nicht verhindern
+  Cleanup nicht stoppen
+
+Prüfe:
+
+  overlapHooks.getDiagnostics()
+
+
+Overlap-Debugging
+-----------------
+
+overlapHooks.getDiagnostics():
+  Zeigt overlap-hooks eigene Diagnosen:
+    ungültige IDs
+    doppelte Source-IDs
+    doppelte Target-IDs
+    unbekannte Hooks
+    doppelte Hook-Registrierungen
+    Callback-Fehler
+
+Spatial Debug-Daten:
+  Die Spatial-Instanz hat getDebugSnapshot().
+  Darin stehen generische Spatial-Items, Rollen, letzte Relation-Events und aktive Overlap-Paare.
+
+Debug Overlay:
+  src/main.js initialisiert debugOverlay bereits.
+  debugOverlay kann über Ctrl+Shift+D ein- und ausgeblendet werden.
+  Aktiviere im Overlay "Show overlap hooks", um overlap-hooks Informationen
+  direkt auf der Seite zu sehen.
+
+Wo die Informationen erscheinen:
+
+  Auf der Seite:
+    Source-Rechtecke werden als overlap Source markiert.
+    Target-Rechtecke werden als overlap Target markiert.
+    registerTarget()-Hitboxen werden als Hitbox markiert.
+    Aktive Paare zeigen Source -> Target, Hook-ID, Zustand und overlapRatio.
+    Unknown Hooks werden als unbekannter Hook hervorgehoben.
+
+  Im Debug-Overlay:
+    "Overlap hook pairs" zeigt aktive gerichtete Paare.
+    "Overlap hook diagnostics" zeigt Zähler für Diagnosen.
+    "Overlap hook errors" zeigt die letzten Callback-Fehler.
+
+Begriffe im Overlay:
+
+source:
+  data-overlap-source ID.
+
+target:
+  data-overlap-target ID oder registerTarget({ id }).
+
+hook:
+  Die Hook-ID, die gegen die explizite Registry aufgelöst wird.
+
+pair:
+  Eine gerichtete Source -> Target Relation.
+
+handled:
+  Ein registrierter Hook wurde gefunden.
+
+unknown hook:
+  Das Target verweist auf eine Hook-ID, die nicht registriert ist.
+
+overlapRatio:
+  Schnittfläche geteilt durch Target-Fläche.
+
+Diagnosen und Callback-Fehler:
+
+  unknown-hook-id und callback-error erscheinen weiterhin auch in:
+
+    overlapHooks.getDiagnostics()
+
+  Das Debug Overlay zeigt nur sichere Zusammenfassungen.
+  Callback-Funktionen selbst werden nicht angezeigt.
+
+Debugging ausschalten:
+
+  "Show overlap hooks" deaktivieren, um nur die overlap-hooks Visuals auszublenden.
+  Ctrl+Shift+D drücken, um das gesamte Debug Overlay auszublenden.
+
+Wichtig:
+
+  Debug-Visuals sind pointer-safe und blockieren keine Auswahl.
+  Debug-Visuals sind keine Spatial-Items.
+  Debug-Visuals sind keine Editable Elements.
+  Debug-Visuals verwenden kein data-xor-text.
+  Das Debug Overlay startet keine Animation und verändert kein overlap-hooks Verhalten.
+  Spezielle Animation-Zustände bleiben Sache des konsumierenden Features.
+
+
+Copy-and-paste Checkliste
+-------------------------
+
+1. Source im DOM markieren:
+
+   data-overlap-source="hero-text"
+
+2. Target im DOM markieren oder per registerTarget() registrieren:
+
+   data-overlap-target="hero-hitbox"
+
+3. Hook-ID festlegen:
+
+   Entweder data-overlap-hook="hero-character"
+   oder ohne data-overlap-hook den Target-ID als Hook-ID verwenden.
+
+4. Hook registrieren:
+
+   const unregisterHook = overlapHooks.registerHook({
+     id: "hero-character",
+     onEnter(payload) {},
+     onUpdate(payload) {},
+     onLeave(payload) {}
+   });
+
+5. Animation im eigenen Feature umsetzen:
+
+   CSS-Klasse, data-state, CSS-Variable oder eigene Animationslogik setzen.
+   Nicht in Spatial Core.
+   Nicht in overlap-hooks.
+
+6. Nach Geometrieänderungen aktualisieren:
+
+   overlapHooks.scheduleUpdate({
+     sourceIds: ["hero-text"],
+     reason: "my-feature"
+   });
+
+   oder:
+
+   hitboxTarget.update();
+
+7. Diagnosen prüfen:
+
+   console.table(overlapHooks.getDiagnostics());
+
+8. Cleanup einbauen:
+
+   unregisterHook();
+   hitboxTarget.unregister();
+
+9. Nicht tun:
+
+   Keine Klassen als Hook-IDs verwenden.
+   Keine HTML-id als Hook-ID verwenden.
+   Keine Callbacks in Spatial Core einbauen.
+   Kein eval.
+   Kein dynamischer Import aus DOM-Strings.
+   Keine .editable-element Klasse auf Hitboxen setzen.
+   Kein data-xor-text auf Hitboxen setzen.
+   Kein spatial.flush() im normalen Runtime-Code aufrufen.

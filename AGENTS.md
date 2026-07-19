@@ -1,0 +1,18 @@
+- Work mostly in JavaScript.
+- Use Vanilla JavaScript first.
+- Use ES modules.
+- Do not edit HTML unless user clearly asks.
+- If a feature needs DOM, create it with JavaScript.
+- Each feature has its own CSS file.
+- Only edit the feature named in the task.
+- Do not edit old features.
+- Shared files are protected.
+- Keep main.js thin.
+- Keep feature index.js thin.
+- Every init function returns an object.
+- Use dependency injection with named objects.
+- Use explicit .js imports.
+- Keep files small.
+- Keep functions small.
+- Add or update tests for JS feature work.
+- Run tests, lint, and build when available.

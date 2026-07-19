@@ -1,0 +1,78 @@
+
+.editable-element {
+  position: absolute;
+  z-index: 10;
+  pointer-events: auto;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+
+  --editable-scale-x: 1;
+  --editable-scale-y: 1;
+
+  transform-origin: top left;
+  transform: scale(var(--editable-scale-x), var(--editable-scale-y));
+}
+
+.editable-element[data-editable-kind="text"] {
+  display: inline-block;
+  line-height: 1;
+  overflow: visible;
+}
+
+.editable-element:active {
+  cursor: grabbing;
+}
+
+.editable-element[data-editable-interaction]:not([data-editable-interaction="editable"]) {
+  cursor: default;
+}
+
+.hidden {
+  display: none;
+}
+
+.selection-box {
+  position: absolute;
+  border: 1px solid white;
+  box-sizing: border-box;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+.resize-handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+
+  background: white;
+  border: 1px solid black;
+  border-radius: 999px;
+  box-sizing: border-box;
+
+  pointer-events: auto;
+}
+
+.handle-north-west {
+  left: -5px;
+  top: -5px;
+  cursor: nwse-resize;
+}
+
+.handle-north-east {
+  right: -5px;
+  top: -5px;
+  cursor: nesw-resize;
+}
+
+.handle-south-west {
+  left: -5px;
+  bottom: -5px;
+  cursor: nesw-resize;
+}
+
+.handle-south-east {
+  right: -5px;
+  bottom: -5px;
+  cursor: nwse-resize;
+}

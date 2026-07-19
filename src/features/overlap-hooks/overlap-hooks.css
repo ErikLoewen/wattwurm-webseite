@@ -1,0 +1,6 @@
+.overlap-hooks-runtime-hitbox {
+  pointer-events: none;
+  cursor: default;
+  user-select: none;
+  outline: none;
+}
