@@ -7,6 +7,7 @@ import { initOverlapHooks } from "./features/overlap-hooks/index.js";
 import { initHeroPersonState } from "./features/hero-person-state/index.js";
 import { initObstacleTextFlow } from "./features/obstacle-text-flow/index.js";
 import { initFrogScroll } from "./features/frog-scroll/index.js";
+import { initEditorialScroll } from "./features/editorial-scroll/index.js";
 
 const root = document.querySelector("[data-editable-root]");
 const frogScene = document.querySelector("[data-frog-scene]");
@@ -49,6 +50,9 @@ const heroPersonState = initHeroPersonState({
 const frogScroll = initFrogScroll({
   root: frogScene
 });
+const editorialScroll = initEditorialScroll({
+  root: document.querySelector("[data-editorial-scroll]")
+});
 const debugOverlay = initDebugOverlay({
   spatial,
   overlapHooks,
@@ -64,5 +68,6 @@ export {
   overlapHooks,
   heroPersonState,
   obstacleTextFlow,
-  frogScroll
+  frogScroll,
+  editorialScroll
 };

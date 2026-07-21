@@ -22,6 +22,7 @@ import {
 } from "./frogLifecycle.js";
 import { FROG_SCROLL_TUNING } from "../config/frogScrollTuning.js";
 import { validateFrogScrollTuning } from "../config/validateFrogScrollTuning.js";
+import { FROG_HANDOFF_TUNING } from "../../frog-handoff/config/frogHandoffTuning.js";
 
 export function initFrogScrollFeature({
   root,
@@ -170,6 +171,9 @@ export function initFrogScrollFeature({
       },
       gsapInstance,
       ScrollTriggerPlugin,
+      getScrollEnd() {
+        return getLargeFrogScrollEnd({ elements, tuning: FROG_HANDOFF_TUNING });
+      },
       tuning
     });
 
@@ -247,6 +251,15 @@ export function initFrogScrollFeature({
     motionController?.destroy();
     motionController = null;
   }
+}
+
+export function getLargeFrogScrollEnd({ elements, tuning = FROG_HANDOFF_TUNING } = {}) {
+  const handoffTop = Number.isFinite(elements?.landingSection?.offsetTop)
+    ? elements.landingSection.offsetTop
+    : readRect(elements?.hero).height;
+  const distance = handoffTop + tuning.handoff.preHorizontalHoldPx -
+    tuning.handoff.largeFrogCompletionBufferPx;
+  return `+=${Math.max(1, distance)}`;
 }
 
 function readRouteGeometry({ elements, windowObject, tuning }) {

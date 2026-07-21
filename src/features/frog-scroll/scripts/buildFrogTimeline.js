@@ -26,6 +26,7 @@ export function initFrogTimeline({
   onStateChange,
   gsapInstance,
   ScrollTriggerPlugin,
+  getScrollEnd,
   tuning = FROG_SCROLL_TUNING
 } = {}) {
   if (!hasDependencies({ scene, actor, poseController, getGeometry, gsapInstance, ScrollTriggerPlugin })) {
@@ -57,7 +58,7 @@ export function initFrogTimeline({
     scrollTrigger = ScrollTriggerPlugin.create({
       trigger: scene,
       start: tuning.scrollTrigger.start,
-      end: tuning.scrollTrigger.end,
+      end: getScrollEnd || tuning.scrollTrigger.end,
       scrub: tuning.scrollTrigger.scrub,
       pin: false,
       invalidateOnRefresh: true,

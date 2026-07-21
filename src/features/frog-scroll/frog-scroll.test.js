@@ -9,17 +9,18 @@ const CSS_PATH = new URL("./frog-scroll.css", import.meta.url);
 const HOMEPAGE_CSS_PATH = new URL("../../../styles/homepage.css", import.meta.url);
 const INDEX_PATH = new URL("./index.js", import.meta.url);
 
-test("production HTML contains only the authorized frog scene scaffold", async () => {
+test("production HTML hands the large frog off to the editorial section", async () => {
   const html = await readFile(HTML_PATH, "utf8");
   const main = getMatch(html, /<main class="page" data-frog-scene>([\s\S]*?)<\/main>/);
-  const landing = getMatch(main, /<section class="frog-scroll-section" data-frog-landing-section aria-label="Nächster Abschnitt">([\s\S]*?)<\/section>/);
+  const legacyLanding = getMatch(main, /<section class="frog-scroll-section" aria-label="Nächster Abschnitt">([\s\S]*?)<\/section>/);
   const actorIndex = main.indexOf("data-frog-actor");
   const heroEnd = main.indexOf("</section>");
   const landingIndex = main.indexOf("data-frog-landing-section");
 
-  assert.equal(landing.trim(), "");
+  assert.equal(legacyLanding.trim(), "");
   assert.ok(heroEnd < landingIndex);
   assert.ok(landingIndex < actorIndex);
+  assert.match(main, /class="editorial-scroll"[^>]*data-frog-landing-section/);
   assert.equal((html.match(/data-frog-scene/g) || []).length, 1);
   assert.equal((html.match(/data-frog-landing-section/g) || []).length, 1);
   assert.equal((html.match(/data-frog-actor/g) || []).length, 2);

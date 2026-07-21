@@ -100,6 +100,11 @@ test("ScrollTrigger settings come from tuning", () => {
   assert.equal(context.scrollPlugin.configs[0].scrub, 0.5);
 });
 
+test("owned trigger accepts a dynamic handoff endpoint", () => {
+  const context = createContext({ getScrollEnd: () => "+=964" });
+  assert.equal(context.scrollPlugin.configs[0].end(), "+=964");
+});
+
 function assertState(context, expected) {
   const state = context.states.at(-1);
   assert.equal(state.pose, expected.pose);
@@ -107,7 +112,7 @@ function assertState(context, expected) {
   assert.ok(Math.abs(state.styleBlend - expected.blend) < 1e-12);
 }
 
-function createContext({ initialProgress = 0, tuning } = {}) {
+function createContext({ initialProgress = 0, tuning, getScrollEnd } = {}) {
   const actor = new FakeElement();
   const realLayer = new FakeElement();
   const sketchLayer = new FakeElement();
@@ -139,6 +144,7 @@ function createContext({ initialProgress = 0, tuning } = {}) {
     },
     gsapInstance: gsap,
     ScrollTriggerPlugin: scrollPlugin,
+    getScrollEnd,
     tuning
   });
 
